@@ -252,6 +252,19 @@ def trigger_collection(source_id: str, db: Session = Depends(get_db)):
     }
 
 
+@router.get("/evidence", response_model=List[EvidenceArchiveResponse])
+def list_evidence_archives(
+    source_id: Optional[str] = None,
+    limit: int = Query(50, ge=1, le=500),
+    db: Session = Depends(get_db)
+):
+    """Lists cryptographic evidence archives preserved in SeaweedFS Object Lock."""
+    query = db.query(EvidenceArchive)
+    if source_id:
+        query = query.filter(EvidenceArchive.source_id == source_id)
+    return query.order_by(desc(EvidenceArchive.created_at)).limit(limit).all()
+
+
 @router.get("/evidence/{evidence_id}", response_model=EvidenceArchiveResponse)
 def get_evidence_archive(evidence_id: str, db: Session = Depends(get_db)):
     """Retrieves cryptographic evidence archive metadata by archive ID or manifest ID."""
