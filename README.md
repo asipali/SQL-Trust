@@ -70,45 +70,59 @@ SQL-TRUST is implemented as a decoupled client-server platform with a React/Type
 ```mermaid
 flowchart TB
     subgraph Frontend["Frontend (frontend/src/)"]
-        UI["React 18 + TypeScript + Vite SPA<br/>TopNavbar, AuthModal, ExecutiveDashboard & Module Views"]
+        UI["React 18 + TypeScript + Vite SPA<br/>TopNavbar, AuthModal, ExecutiveDashboard and Module Views"]
     end
 
     subgraph Backend["FastAPI Control Plane (backend/)"]
         API["FastAPI Router (/api/v1/*)"]
-        Auth["AuthService & RBAC<br/>PBKDF2-HMAC-SHA256 & HMAC Tokens"]
+        Auth["AuthService and RBAC<br/>PBKDF2-HMAC-SHA256 and HMAC Tokens"]
         M1["Module 1: BackupEngine"]
-        M2["Module 2: Security Collectors & RuleEngine"]
-        M3["Module 3: ForensicService & Analyzers"]
+        M2["Module 2: Security Collectors and RuleEngine"]
+        M3["Module 3: ForensicService and Analyzers"]
         M4["Module 4: Recovery Engines<br/>Discovery, Chain, Trust, Eligibility, Rank"]
         M5["Module 5: Restore Orchestrator<br/>Job, Staging, Sandbox, Restore, Validation, Report"]
         M6["Module 6: Investigation Orchestrator<br/>Case, Intake, Timeline, Workflow, Response, Dossier"]
     end
 
-    subgraph Infra["Data, Storage & Isolation Infrastructure"]
+    subgraph Infra["Data, Storage and Isolation Infrastructure"]
         ControlDB[("SQLTrust_Control<br/>Microsoft SQL Server (pyodbc / SQLAlchemy)")]
         TargetSQL[("Target SQL Server Instance<br/>sys.databases, .sqlaudit, .xel")]
         SeaweedFS[("SeaweedFS S3 Vault<br/>sqltrust-backups-locked (Object Lock)")]
         Docker["Docker Recovery Sandbox<br/>mcr.microsoft.com/mssql/server:2022-latest"]
-        Keys["Ed25519 Keystore<br/>data/keys/ & Secret-Derived Keys"]
+        Keys["Ed25519 Keystore<br/>data/keys/ and Secret-Derived Keys"]
     end
 
-    UI -->|HTTP / JSON| API
+    UI -->|"HTTP / JSON"| API
     API --> Auth
-    API --> M1 & M2 & M3 & M4 & M5 & M6
+    API --> M1
+    API --> M2
+    API --> M3
+    API --> M4
+    API --> M5
+    API --> M6
 
-    M1 & M2 & M3 & M4 & M5 & M6 --> ControlDB
-    M1 -->|BACKUP / VERIFYONLY| TargetSQL
-    M2 -->|Read .sqlaudit & .xel| TargetSQL
-    M3 -->|Read-Only Catalog Queries| TargetSQL
+    M1 --> ControlDB
+    M2 --> ControlDB
+    M3 --> ControlDB
+    M4 --> ControlDB
+    M5 --> ControlDB
+    M6 --> ControlDB
 
-    M1 -->|Write Backups & Manifests| SeaweedFS
-    M2 -->|Archive Evidence Bundles| SeaweedFS
-    M3 -->|Archive Baseline Evidence| SeaweedFS
-    M6 -->|Archive Closure Dossiers| SeaweedFS
+    M1 -->|"BACKUP and VERIFYONLY"| TargetSQL
+    M2 -->|"Read Audit and XE Files"| TargetSQL
+    M3 -->|"Read-Only Catalog Queries"| TargetSQL
 
-    M5 -->|Read-Only Pull (sqltrust_recovery_reader)| SeaweedFS
-    M5 -->|Provision, Restore & DBCC CHECKDB| Docker
-    M2 & M5 & M6 -->|Ed25519 Sign / Verify| Keys
+    M1 -->|"Write Backups and Manifests"| SeaweedFS
+    M2 -->|"Archive Evidence Bundles"| SeaweedFS
+    M3 -->|"Archive Baseline Evidence"| SeaweedFS
+    M6 -->|"Archive Closure Dossiers"| SeaweedFS
+
+    M5 -->|"Read-Only Pull: sqltrust_recovery_reader"| SeaweedFS
+    M5 -->|"Provision, Restore and DBCC CHECKDB"| Docker
+
+    M2 -->|"Ed25519 Sign and Verify"| Keys
+    M5 -->|"Ed25519 Sign and Verify"| Keys
+    M6 -->|"Ed25519 Sign and Verify"| Keys
 ```
 
 ---
@@ -198,18 +212,18 @@ Implemented in `backend/api/v1/investigations.py`, `backend/api/v1/workflows.py`
 
 ```mermaid
 flowchart LR
-    A["1. Database Discovery<br/>(sys.databases)"] --> B["2. Backup Creation<br/>(Full / Diff / Log)"]
+    A["1. Database Discovery<br/>(sys.databases)"] --> B["2. Backup Creation<br/>(Full / Differential / Log)"]
     B --> C["3. Integrity Verification<br/>(VERIFYONLY + SHA-256 + S3)"]
-    C --> D["4. Security Telemetry<br/>(.sqlaudit & .xel)"]
-    D --> E["5. Forensic Analysis<br/>(Baselines & Drift Diff)"]
-    E --> F["6. Recovery Assessment<br/>(LSN Chain & Trust Score)"]
-    F --> G{"7. Eligibility &<br/>Approval Gate (SoD)"}
-    G -->|Eligible & Approved| H["8. Isolated Sandbox Restore<br/>(Docker SQL Server 2022)"]
-    G -->|Ineligible / Rejected| F
-    H --> I["9. DBCC CHECKDB &<br/>Forensic Validation"]
-    I -->|VALIDATED| J["10. Evidence Preservation<br/>(Ed25519 + Object Lock)"]
-    I -->|FAILED / REQUIRES_INVESTIGATION| K["Escalate to Case<br/>Investigation (Module 6)"]
-    J --> L["11. Closure Dossier<br/>& Reporting"]
+    C --> D["4. Security Telemetry<br/>(.sqlaudit and .xel)"]
+    D --> E["5. Forensic Analysis<br/>(Baselines and Drift Diff)"]
+    E --> F["6. Recovery Assessment<br/>(LSN Chain and Trust Score)"]
+    F --> G{"7. Eligibility and<br/>Approval Gate (SoD)"}
+    G -->|"Eligible and Approved"| H["8. Isolated Sandbox Restore<br/>(Docker SQL Server 2022)"]
+    G -->|"Ineligible or Rejected"| F
+    H --> I["9. DBCC CHECKDB and<br/>Forensic Validation"]
+    I -->|"VALIDATED"| J["10. Evidence Preservation<br/>(Ed25519 + Object Lock)"]
+    I -->|"FAILED or REQUIRES_INVESTIGATION"| K["Escalate to Case<br/>Investigation (Module 6)"]
+    J --> L["11. Closure Dossier<br/>and Reporting"]
 ```
 
 ---
